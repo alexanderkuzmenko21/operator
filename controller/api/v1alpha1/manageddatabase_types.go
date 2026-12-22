@@ -41,15 +41,17 @@ type ManagedDatabaseSpec struct {
 	// +kubebuilder:validation:MinLength=1
 	Engine string `json:"engine"`
 
-	// SizeGB is the requested storage size in gigabytes
+	// SizeGB is the requested storage size in gigabytes. It cannot be changed
+	// after creation because the provisioning API has no resize operation.
 	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="sizeGB is immutable"
 	SizeGB int `json:"sizeGB"`
 }
 
 // ManagedDatabaseStatus defines the observed state of ManagedDatabase.
 type ManagedDatabaseStatus struct {
 	// Phase represents the current lifecycle state (Creating, Provisioning, Ready, Failed)
-	Phase string `json:"phase,omitempty"`
+	Phase Phase `json:"phase,omitempty"`
 
 	// DatabaseID is the external identifier returned by the provisioning API
 	DatabaseID string `json:"databaseID,omitempty"`
@@ -59,9 +61,6 @@ type ManagedDatabaseStatus struct {
 
 	// Message provides human-readable details about errors or state changes
 	Message string `json:"message,omitempty"`
-
-	// ObservedSizeGB tracks the size with which the database was actually created
-	ObservedSizeGB int `json:"observedSizeGB,omitempty"`
 
 	// Conditions represent the latest available observations of the database state
 	Conditions []metav1.Condition `json:"conditions,omitempty"`

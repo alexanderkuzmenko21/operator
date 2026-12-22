@@ -60,9 +60,14 @@ spec:
                 minLength: 1
                 type: string
               sizeGB:
-                description: SizeGB is the requested storage size in gigabytes
+                description: |-
+                  SizeGB is the requested storage size in gigabytes. It cannot be changed
+                  after creation because the provisioning API has no resize operation.
                 minimum: 1
                 type: integer
+                x-kubernetes-validations:
+                - message: sizeGB is immutable
+                  rule: self == oldSelf
             required:
             - engine
             - sizeGB
@@ -140,10 +145,6 @@ spec:
                 description: Message provides human-readable details about errors
                   or state changes
                 type: string
-              observedSizeGB:
-                description: ObservedSizeGB tracks the size with which the database
-                  was actually created
-                type: integer
               phase:
                 description: Phase represents the current lifecycle state (Creating,
                   Provisioning, Ready, Failed)
