@@ -24,59 +24,64 @@ import (
 // EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
 // NOTE: json tags are required.  Any new fields you add must have json tags for the fields to be serialized.
 
+// Phase represents the lifecycle state of a ManagedDatabase
+type Phase string
+
+const (
+	PhaseCreating     Phase = "Creating"     // intent recorded, POST not confirmed yet
+	PhaseProvisioning Phase = "Provisioning" // we have an ID, API is working
+	PhaseReady        Phase = "Ready"
+	PhaseFailed       Phase = "Failed"
+	PhaseUnknown      Phase = "Unknown" // create outcome unknown, needs a human
+)
+
 // ManagedDatabaseSpec defines the desired state of ManagedDatabase
 type ManagedDatabaseSpec struct {
-	// INSERT ADDITIONAL SPEC FIELDS - desired state of cluster
-	// Important: Run "make" to regenerate code after modifying this file
-	// The following markers will use OpenAPI v3 schema to validate the value
-	// More info: https://book.kubebuilder.io/reference/markers/crd-validation.html
+	// Engine is the database engine (e.g. postgres)
+	// +kubebuilder:validation:MinLength=1
+	Engine string `json:"engine"`
 
-	// foo is an example field of ManagedDatabase. Edit manageddatabase_types.go to remove/update
-	// +optional
-	Foo *string `json:"foo,omitempty"`
+	// SizeGB is the requested storage size in gigabytes
+	// +kubebuilder:validation:Minimum=1
+	SizeGB int `json:"sizeGB"`
 }
 
 // ManagedDatabaseStatus defines the observed state of ManagedDatabase.
 type ManagedDatabaseStatus struct {
-	// INSERT ADDITIONAL STATUS FIELD - define observed state of cluster
-	// Important: Run "make" to regenerate code after modifying this file
+	// Phase represents the current lifecycle state (Creating, Provisioning, Ready, Failed)
+	Phase string `json:"phase,omitempty"`
 
-	// For Kubernetes API conventions, see:
-	// https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md#typical-status-properties
+	// DatabaseID is the external identifier returned by the provisioning API
+	DatabaseID string `json:"databaseID,omitempty"`
 
-	// conditions represent the current state of the ManagedDatabase resource.
-	// Each condition has a unique type and reflects the status of a specific aspect of the resource.
-	//
-	// Standard condition types include:
-	// - "Available": the resource is fully functional
-	// - "Progressing": the resource is being created or updated
-	// - "Degraded": the resource failed to reach or maintain its desired state
-	//
-	// The status of each condition is one of True, False, or Unknown.
-	// +listType=map
-	// +listMapKey=type
-	// +optional
+	// Endpoint is the connection string once the database is Ready
+	Endpoint string `json:"endpoint,omitempty"`
+
+	// Message provides human-readable details about errors or state changes
+	Message string `json:"message,omitempty"`
+
+	// ObservedSizeGB tracks the size with which the database was actually created
+	ObservedSizeGB int `json:"observedSizeGB,omitempty"`
+
+	// Conditions represent the latest available observations of the database state
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
 }
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
+// +kubebuilder:printcolumn:name="Engine",type=string,JSONPath=`.spec.engine`
+// +kubebuilder:printcolumn:name="Size",type=integer,JSONPath=`.spec.sizeGB`
+// +kubebuilder:printcolumn:name="State",type=string,JSONPath=`.status.phase`
+// +kubebuilder:printcolumn:name="Endpoint",type=string,JSONPath=`.status.endpoint`
+// +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // ManagedDatabase is the Schema for the manageddatabases API
 type ManagedDatabase struct {
-	metav1.TypeMeta `json:",inline"`
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata,omitempty"`
 
-	// metadata is a standard object metadata
-	// +optional
-	metav1.ObjectMeta `json:"metadata,omitzero"`
-
-	// spec defines the desired state of ManagedDatabase
-	// +required
-	Spec ManagedDatabaseSpec `json:"spec"`
-
-	// status defines the observed state of ManagedDatabase
-	// +optional
-	Status ManagedDatabaseStatus `json:"status,omitzero"`
+	Spec   ManagedDatabaseSpec   `json:"spec,omitempty"`
+	Status ManagedDatabaseStatus `json:"status,omitempty"`
 }
 
 // +kubebuilder:object:root=true

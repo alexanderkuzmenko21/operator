@@ -14,7 +14,23 @@ spec:
     singular: manageddatabase
   scope: Namespaced
   versions:
-  - name: v1alpha1
+  - additionalPrinterColumns:
+    - jsonPath: .spec.engine
+      name: Engine
+      type: string
+    - jsonPath: .spec.sizeGB
+      name: Size
+      type: integer
+    - jsonPath: .status.phase
+      name: State
+      type: string
+    - jsonPath: .status.endpoint
+      name: Endpoint
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
     schema:
       openAPIV3Schema:
         description: ManagedDatabase is the Schema for the manageddatabases API
@@ -37,27 +53,26 @@ spec:
           metadata:
             type: object
           spec:
-            description: spec defines the desired state of ManagedDatabase
+            description: ManagedDatabaseSpec defines the desired state of ManagedDatabase
             properties:
-              foo:
-                description: foo is an example field of ManagedDatabase. Edit manageddatabase_types.go
-                  to remove/update
+              engine:
+                description: Engine is the database engine (e.g. postgres)
+                minLength: 1
                 type: string
+              sizeGB:
+                description: SizeGB is the requested storage size in gigabytes
+                minimum: 1
+                type: integer
+            required:
+            - engine
+            - sizeGB
             type: object
           status:
-            description: status defines the observed state of ManagedDatabase
+            description: ManagedDatabaseStatus defines the observed state of ManagedDatabase.
             properties:
               conditions:
-                description: |-
-                  conditions represent the current state of the ManagedDatabase resource.
-                  Each condition has a unique type and reflects the status of a specific aspect of the resource.
-
-                  Standard condition types include:
-                  - "Available": the resource is fully functional
-                  - "Progressing": the resource is being created or updated
-                  - "Degraded": the resource failed to reach or maintain its desired state
-
-                  The status of each condition is one of True, False, or Unknown.
+                description: Conditions represent the latest available observations
+                  of the database state
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.
@@ -113,12 +128,27 @@ spec:
                   - type
                   type: object
                 type: array
-                x-kubernetes-list-map-keys:
-                - type
-                x-kubernetes-list-type: map
+              databaseID:
+                description: DatabaseID is the external identifier returned by the
+                  provisioning API
+                type: string
+              endpoint:
+                description: Endpoint is the connection string once the database is
+                  Ready
+                type: string
+              message:
+                description: Message provides human-readable details about errors
+                  or state changes
+                type: string
+              observedSizeGB:
+                description: ObservedSizeGB tracks the size with which the database
+                  was actually created
+                type: integer
+              phase:
+                description: Phase represents the current lifecycle state (Creating,
+                  Provisioning, Ready, Failed)
+                type: string
             type: object
-        required:
-        - spec
         type: object
     served: true
     storage: true
