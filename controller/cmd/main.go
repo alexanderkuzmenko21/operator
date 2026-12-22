@@ -21,6 +21,7 @@ import (
 	"flag"
 	"os"
 
+	"github.com/alexanderkuzmenko21/operator/controller/internal/provisioner"
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
 	_ "k8s.io/client-go/plugin/pkg/client/auth"
@@ -183,8 +184,9 @@ func main() {
 	}
 
 	if err := (&controller.ManagedDatabaseReconciler{
-		Client: mgr.GetClient(),
-		Scheme: mgr.GetScheme(),
+		Client:      mgr.GetClient(),
+		Scheme:      mgr.GetScheme(),
+		Provisioner: provisioner.New("http://localhost:8080"),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "manageddatabase")
 		os.Exit(1)
