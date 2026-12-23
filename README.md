@@ -105,3 +105,40 @@ welcome but not required.
 
 Use whatever you like. 
 
+## How to run it
+
+Requirements: Docker, kind, kubectl, Go.
+
+```sh
+make up                    # kind cluster + provisioning API on :8080
+cd controller
+make install               # install the CRD into the cluster
+make run                   # run the operator locally
+```
+
+In another terminal:
+
+```sh
+kubectl apply -f - <<'EOF'
+apiVersion: demo.example.com/v1alpha1
+kind: ManagedDatabase
+metadata:
+  name: orders
+spec:
+  engine: postgres
+  sizeGB: 20
+EOF
+kubectl get manageddatabase -w
+curl -s localhost:8080/_debug/databases   # verify: one resource, one database
+```
+
+A resource in `Unknown` means a create call may have succeeded without the id
+reaching the operator. Find the database by name in `/_debug/databases` and run:
+
+```sh
+kubectl annotate manageddatabase <name> demo.example.com/adopt-id=<db-id>
+```
+
+Unit tests: `cd controller && go test ./internal/controller/ -run TestDecide`
+
+Design decisions: see [DECISIONS.md](DECISIONS.md).
