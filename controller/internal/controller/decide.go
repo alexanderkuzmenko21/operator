@@ -1,6 +1,9 @@
 package controller
 
-import v1alpha1 "github.com/alexanderkuzmenko21/operator/controller/api/v1alpha1"
+import (
+	"github.com/alexanderkuzmenko21/operator/controller/api/v1alpha1"
+	"github.com/alexanderkuzmenko21/operator/controller/internal/provisioner"
+)
 
 type Action int
 
@@ -14,7 +17,15 @@ const (
 	ActionMarkFailed
 	ActionDeleteRemote
 	ActionReleaseFinalizer
+	ActionAdopt
 )
+
+func (a Action) String() string {
+	return [...]string{
+		"Nothing", "AddFinalizer", "Create", "MarkUnknown", "Poll",
+		"MarkReady", "MarkFailed", "DeleteRemote", "ReleaseFinalizer", "Adopt",
+	}[a]
+}
 
 // Remote is what the API told us on this pass. Nil means we did not ask
 // (no id yet). Missing means the API answered 404.
@@ -28,6 +39,7 @@ type Input struct {
 	HasFinalizer bool
 	Phase        v1alpha1.Phase
 	DatabaseID   string
+	AdoptID      string // value of the adopt-id annotation, "" if absent
 	Remote       *Remote
 }
 
@@ -55,6 +67,11 @@ func decide(in Input) Action {
 		case v1alpha1.PhaseCreating:
 			// intent was written but we never saw an id: POST may have succeeded
 			return ActionMarkUnknown
+		case v1alpha1.PhaseUnknown:
+			if in.AdoptID != "" {
+				return ActionAdopt
+			}
+			return ActionNothing
 		default:
 			return ActionNothing // Unknown, Failed: do not create again
 		}
@@ -69,9 +86,9 @@ func decide(in Input) Action {
 	switch {
 	case in.Remote.Missing:
 		return ActionMarkFailed
-	case in.Remote.State == "READY":
+	case in.Remote.State == provisioner.StateReady:
 		return ActionMarkReady
-	case in.Remote.State == "FAILED":
+	case in.Remote.State == provisioner.StateFailed:
 		return ActionMarkFailed
 	default:
 		return ActionPoll

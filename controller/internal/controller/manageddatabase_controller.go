@@ -21,7 +21,7 @@ import (
 	"errors"
 	"time"
 
-	v1alpha1 "github.com/alexanderkuzmenko21/operator/controller/api/v1alpha1"
+	"github.com/alexanderkuzmenko21/operator/controller/api/v1alpha1"
 	"github.com/alexanderkuzmenko21/operator/controller/internal/provisioner"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -33,8 +33,9 @@ import (
 )
 
 const (
-	finalizerName = "demo.example.com/finalizer"
-	pollInterval  = 5 * time.Second
+	finalizerName   = "demo.example.com/finalizer"
+	adoptAnnotation = "demo.example.com/adopt-id"
+	pollInterval    = 5 * time.Second
 )
 
 // ManagedDatabaseReconciler reconciles a ManagedDatabase object
@@ -61,6 +62,7 @@ func (r *ManagedDatabaseReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		HasFinalizer: controllerutil.ContainsFinalizer(&md, finalizerName),
 		Phase:        md.Status.Phase,
 		DatabaseID:   md.Status.DatabaseID,
+		AdoptID:      md.Annotations[adoptAnnotation],
 	}
 
 	// Look at the API only when the answer can change the decision.
@@ -92,6 +94,9 @@ func (r *ManagedDatabaseReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 	case ActionMarkUnknown:
 		return ctrl.Result{}, r.setStatus(ctx, &md, v1alpha1.PhaseUnknown,
 			"create outcome unknown: the database may exist in the API without a known id")
+
+	case ActionAdopt:
+		return r.adopt(ctx, &md, in.AdoptID)
 
 	case ActionPoll:
 		return ctrl.Result{RequeueAfter: pollInterval}, nil
@@ -190,6 +195,26 @@ func (r *ManagedDatabaseReconciler) release(ctx context.Context, md *v1alpha1.Ma
 
 func isTerminal(p v1alpha1.Phase) bool {
 	return p == v1alpha1.PhaseReady || p == v1alpha1.PhaseFailed
+}
+
+// adopt connects a resource stuck in Unknown to a database a human found by hand.
+// Before trusting the id we check that it exists and carries this resource's name.
+func (r *ManagedDatabaseReconciler) adopt(ctx context.Context, md *v1alpha1.ManagedDatabase, id string) (ctrl.Result, error) {
+	db, err := r.Provisioner.Get(ctx, id)
+	switch {
+	case errors.Is(err, provisioner.ErrNotFound):
+		return ctrl.Result{}, r.setStatus(ctx, md, v1alpha1.PhaseUnknown,
+			"adopt-id "+id+" does not exist in the API")
+	case err != nil:
+		return ctrl.Result{}, err // safe to repeat
+	case db.Name != md.Name:
+		return ctrl.Result{}, r.setStatus(ctx, md, v1alpha1.PhaseUnknown,
+			"adopt-id "+id+" belongs to another database ("+db.Name+")")
+	}
+
+	md.Status.DatabaseID = id
+	return ctrl.Result{RequeueAfter: pollInterval},
+		r.setStatus(ctx, md, v1alpha1.PhaseProvisioning, "adopted existing database "+id)
 }
 
 // SetupWithManager sets up the controller with the Manager.

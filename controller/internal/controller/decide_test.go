@@ -3,7 +3,8 @@ package controller
 import (
 	"testing"
 
-	v1alpha1 "github.com/alexanderkuzmenko21/operator/controller/api/v1alpha1"
+	"github.com/alexanderkuzmenko21/operator/controller/api/v1alpha1"
+	"github.com/alexanderkuzmenko21/operator/controller/internal/provisioner"
 )
 
 func TestDecide(t *testing.T) {
@@ -40,19 +41,19 @@ func TestDecide(t *testing.T) {
 		{
 			name: "6. id known, API says PROVISIONING: poll",
 			in: Input{HasFinalizer: true, DatabaseID: "db-1", Phase: v1alpha1.PhaseProvisioning,
-				Remote: &Remote{State: "PROVISIONING"}},
+				Remote: &Remote{State: provisioner.StateProvisioning}},
 			want: ActionPoll,
 		},
 		{
 			name: "7. id known, API says READY: mark ready",
 			in: Input{HasFinalizer: true, DatabaseID: "db-1", Phase: v1alpha1.PhaseProvisioning,
-				Remote: &Remote{State: "READY"}},
+				Remote: &Remote{State: provisioner.StateReady}},
 			want: ActionMarkReady,
 		},
 		{
 			name: "8. id known, API says FAILED: mark failed",
 			in: Input{HasFinalizer: true, DatabaseID: "db-1", Phase: v1alpha1.PhaseProvisioning,
-				Remote: &Remote{State: "FAILED"}},
+				Remote: &Remote{State: provisioner.StateFailed}},
 			want: ActionMarkFailed,
 		},
 		{
@@ -84,6 +85,22 @@ func TestDecide(t *testing.T) {
 		{
 			name: "14. deleting, finalizer already removed: do nothing",
 			in:   Input{Deleting: true},
+			want: ActionNothing,
+		},
+		{
+			name: "15. unknown phase with adopt id: adopt",
+			in:   Input{HasFinalizer: true, Phase: v1alpha1.PhaseUnknown, AdoptID: "db-1"},
+			want: ActionAdopt,
+		},
+		{
+			name: "16. failed phase with adopt id: ignore it",
+			in:   Input{HasFinalizer: true, Phase: v1alpha1.PhaseFailed, AdoptID: "db-1"},
+			want: ActionNothing,
+		},
+		{
+			name: "17. id already known, adopt id is ignored",
+			in: Input{HasFinalizer: true, DatabaseID: "db-1", Phase: v1alpha1.PhaseReady,
+				AdoptID: "db-2"},
 			want: ActionNothing,
 		},
 	}
